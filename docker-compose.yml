@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    environment:
+      POSTGRES_DB: pgbench_test
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_HOST_AUTH_METHOD: md5
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - pgbouncer_network
+
+  pgbouncer:
+    image: edoburu/pgbouncer
+    platform: linux/amd64
+    container_name: pgbouncer
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini
+      - ./pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt
+    command: pgbouncer /etc/pgbouncer/pgbouncer.ini
+    depends_on:
+      - postgres
+    networks:
+      - pgbouncer_network
+
+  pgbench:
+    image: postgres:15
+    container_name: pgbench
+    environment:
+      PGPASSWORD: pass
+    volumes:
+      - ./benchmark_results:/benchmark_results
+      - ./run_benchmark.sh:/run_benchmark.sh
+    depends_on:
+      - pgbouncer
+    networks:
+      - pgbouncer_network
+    command: /run_benchmark.sh
+
+volumes:
+  postgres_data:
+
+networks:
+  pgbouncer_network:
+    driver: bridge
